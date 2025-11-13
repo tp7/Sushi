@@ -6,6 +6,7 @@ import struct
 import math
 from time import time
 import os.path
+from functools import reduce
 from common import SushiError, clip
 
 WAVE_FORMAT_PCM = 0x0001
@@ -20,9 +21,9 @@ class DownmixedWavFile(object):
         self._file = open(path, 'rb')
         try:
             riff = Chunk(self._file, bigendian=False)
-            if riff.getname() != 'RIFF':
+            if riff.getname() != b'RIFF':
                 raise SushiError('File does not start with RIFF id')
-            if riff.read(4) != 'WAVE':
+            if riff.read(4) != b'WAVE':
                 raise SushiError('Not a WAVE file')
 
             fmt_chunk_read = False
@@ -35,10 +36,10 @@ class DownmixedWavFile(object):
                 except EOFError:
                     break
 
-                if chunk.getname() == 'fmt ':
+                if chunk.getname() == b'fmt ':
                     self._read_fmt_chunk(chunk)
                     fmt_chunk_read = True
-                elif chunk.getname() == 'data':
+                elif chunk.getname() == b'data':
                     if file_size > 0xFFFFFFFF:
                         # large broken wav
                         self.frames_count = (file_size - self._file.tell()) // self.frame_size
@@ -66,10 +67,10 @@ class DownmixedWavFile(object):
             return ''
         data = self._file.read(count * self.frame_size)
         if self.sample_width == 2:
-            unpacked = np.fromstring(data, dtype=np.int16)
+            unpacked = np.frombuffer(data, dtype=np.int16)
         elif self.sample_width == 3:
             raw_bytes = np.ndarray(len(data), 'int8', data)
-            unpacked = np.zeros(len(data) / 3, np.int16)
+            unpacked = np.zeros(len(data) // 3, np.int16)
             unpacked.view(dtype='int8')[0::2] = raw_bytes[1::3]
             unpacked.view(dtype='int8')[1::2] = raw_bytes[2::3]
         else:
@@ -85,7 +86,7 @@ class DownmixedWavFile(object):
             if min_length != real_length:
                 logging.error("Length of audio channels didn't match. This might result in broken output")
 
-            channels = (unpacked[i::self.channels_count] for i in xrange(self.channels_count))
+            channels = (unpacked[i::self.channels_count] for i in range(self.channels_count))
             data = reduce(lambda a, b: a[:min_length]+b[:min_length], channels)
             data /= float(self.channels_count)
             return data

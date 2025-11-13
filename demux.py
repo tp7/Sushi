@@ -20,7 +20,7 @@ class FFmpeg(object):
             process = subprocess.Popen(['ffmpeg', '-hide_banner', '-i', path], stderr=subprocess.PIPE)
             out, err = process.communicate()
             process.wait()
-            return err
+            return err.decode('utf-8', errors='replace')
         except OSError as e:
             if e.errno == 2:
                 raise SushiError("Couldn't invoke ffmpeg, check that it's installed")
@@ -75,7 +75,7 @@ class FFmpeg(object):
 
     @staticmethod
     def _get_chapters_times(info):
-        return map(float, re.findall(r'Chapter #0.\d+: start (\d+\.\d+)', info))
+        return list(map(float, re.findall(r'Chapter #0.\d+: start (\d+\.\d+)', info)))
 
     @staticmethod
     def _get_subtitles_streams(info):

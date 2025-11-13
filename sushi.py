@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 import logging
 import sys
 import operator
@@ -6,8 +6,9 @@ import argparse
 import os
 import bisect
 import collections
-from itertools import takewhile, izip, chain
+from itertools import takewhile, chain
 import time
+import json
 
 import numpy as np
 
@@ -70,26 +71,26 @@ def abs_diff(a, b):
 
 def interpolate_nones(data, points):
     data = ensure_static_collection(data)
-    values_lookup = {p: v for p, v in izip(points, data) if v is not None}
+    values_lookup = {p: v for p, v in zip(points, data) if v is not None}
     if not values_lookup:
         return []
 
-    zero_points = {p for p, v in izip(points, data) if v is None}
+    zero_points = {p for p, v in zip(points, data) if v is None}
     if not zero_points:
         return data
 
-    data_list = sorted(values_lookup.iteritems())
+    data_list = sorted(values_lookup.items())
     zero_points = sorted(x for x in zero_points if x not in values_lookup)
 
     out = np.interp(x=zero_points,
                     xp=map(operator.itemgetter(0), data_list),
                     fp=map(operator.itemgetter(1), data_list))
 
-    values_lookup.update(izip(zero_points, out))
+    values_lookup.update(zip(zero_points, out))
 
     return [
         values_lookup[point] if value is None else value
-        for point, value in izip(points, data)
+        for point, value in zip(points, data)
     ]
 
 
@@ -100,7 +101,7 @@ def running_median(values, window_size):
     half_window = window_size // 2
     medians = []
     items_count = len(values)
-    for idx in xrange(items_count):
+    for idx in range(items_count):
         radius = min(half_window, idx, items_count-idx-1)
         med = np.median(values[idx-radius:idx+radius+1])
         medians.append(med)
@@ -113,7 +114,7 @@ def smooth_events(events, radius):
     window_size = radius*2+1
     shifts = [e.shift for e in events]
     smoothed = running_median(shifts, window_size)
-    for event, new_shift in izip(events, smoothed):
+    for event, new_shift in zip(events, smoothed):
         event.set_shift(new_shift, event.diff)
 
 
@@ -284,7 +285,7 @@ def snap_groups_to_keyframes(events, chapter_times, max_ts_duration, max_ts_dist
             shifts = zip(*(iter(shifts), ) * 2)
 
             logging.info('Group {0}-{1} corrected by {2}'.format(format_time(events[0].start), format_time(events[-1].end), mean_shift))
-            for group, (start_shift, end_shift) in izip(groups, shifts):
+            for group, (start_shift, end_shift) in zip(groups, shifts):
                 if abs(start_shift-end_shift) > 0.001 and len(group) > 1:
                     actual_shift = min(start_shift, end_shift, key=lambda x: abs(x - mean_shift))
                     logging.warning("Typesetting group at {0} had different shift at start/end points ({1} and {2}). Shifting by {3}."
@@ -359,7 +360,7 @@ def prepare_search_groups(events, source_duration, chapter_times, max_ts_duratio
                 event.link_event(last_unlinked)
             continue
         if (event.start + event.duration / 2.0) > source_duration:
-            logging.info('Event time outside of audio range, ignoring: %s' % unicode(event))
+            logging.info('Event time outside of audio range, ignoring: %s' % str(event))
             event.link_event(last_unlinked)
             continue
         elif event.end == event.start:
@@ -523,6 +524,40 @@ def format_full_path(temp_dir, base_path, postfix):
 def create_directory_if_not_exists(path):
     if path and not os.path.exists(path):
         os.makedirs(path)
+
+
+def write_delays_to_file(events, output_path):
+    """Write delay/shift information to a file in JSON or text format."""
+    if output_path.endswith('.json'):
+        # JSON format
+        delays = []
+        for idx, event in enumerate(events):
+            delays.append({
+                'index': idx,
+                'start': event.start,
+                'end': event.end,
+                'shift': event.shift,
+                'diff': event.diff,
+                'linked': event.linked
+            })
+        with open(output_path, 'w') as f:
+            json.dump(delays, f, indent=2)
+        logging.info('Delays written to {0} (JSON format)'.format(output_path))
+    else:
+        # Text format
+        with open(output_path, 'w') as f:
+            f.write('# Sushi Delay Information\n')
+            f.write('# Index\tStart Time\tEnd Time\tShift (seconds)\tDiff Score\tLinked\n')
+            for idx, event in enumerate(events):
+                f.write('{0}\t{1}\t{2}\t{3:.6f}\t{4:.6f}\t{5}\n'.format(
+                    idx,
+                    format_time(event.start),
+                    format_time(event.end),
+                    event.shift,
+                    event.diff,
+                    'yes' if event.linked else 'no'
+                ))
+        logging.info('Delays written to {0} (text format)'.format(output_path))
 
 
 def run(args):
@@ -725,6 +760,9 @@ def run(args):
 
         script.save_to_file(dst_script_path)
 
+        if args.output_delays:
+            write_delays_to_file(events, args.output_delays)
+
         if write_plot:
             plt.plot([x.shift + (x._start_shift + x._end_shift)/2.0 for x in events], label='After correction')
             plt.legend(fontsize=5, frameon=False, fancybox=False)
@@ -807,6 +845,8 @@ def create_arg_parser():
                         help='Destination audio/video')
     parser.add_argument('-o', '--output', default=None, dest='output_script', metavar='<filename>',
                         help='Output script')
+    parser.add_argument('--output-delays', default=None, dest='output_delays', metavar='<filename>',
+                        help='Output delay information to a file (JSON format if ends with .json, otherwise text)')
 
     parser.add_argument('-v', '--verbose', default=False, dest='verbose', action='store_true',
                         help='Enable verbose logging')
@@ -839,5 +879,5 @@ if __name__ == '__main__':
     try:
         parse_args_and_run(sys.argv[1:])
     except SushiError as e:
-        logging.critical(e.message)
+        logging.critical(str(e))
         sys.exit(2)

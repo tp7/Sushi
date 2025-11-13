@@ -80,7 +80,7 @@ class ScriptEventBase(object):
         self._shift += value
 
     def __repr__(self):
-        return unicode(self)
+        return str(self)
 
 
 class ScriptBase(object):
@@ -142,7 +142,7 @@ class SrtScript(ScriptBase):
             raise SushiError("Script {0} not found".format(path))
 
     def save_to_file(self, path):
-        text = '\n\n'.join(map(unicode, self.events))
+        text = '\n\n'.join(map(str, self.events))
         with codecs.open(path, encoding='utf-8', mode='w') as script:
             script.write(text)
 
@@ -238,7 +238,7 @@ class AssScript(ScriptBase):
                         try:
                             parse_function(line)
                         except Exception as e:
-                            raise SushiError("That's some invalid ASS script: {0} [line {1}]".format(e.message, line_idx))
+                            raise SushiError("That's some invalid ASS script: {0} [line {1}]".format(str(e), line_idx))
         except IOError:
             raise SushiError("Script {0} not found".format(path))
         return cls(script_info, styles, events, other_sections)
@@ -262,13 +262,13 @@ class AssScript(ScriptBase):
             events = sorted(self.events, key=lambda x: x.source_index)
             lines.append(u'[Events]')
             lines.append(u'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text')
-            lines.extend(map(unicode, events))
+            lines.extend(map(str, events))
 
         if self.other:
-            for section_name, section_lines in self.other.iteritems():
+            for section_name, section_lines in self.other.items():
                 lines.append('')
                 lines.append(section_name)
                 lines.extend(section_lines)
 
         with codecs.open(path, encoding='utf-8-sig', mode='w') as script:
-            script.write(unicode(os.linesep).join(lines))
+            script.write(str(os.linesep).join(lines))

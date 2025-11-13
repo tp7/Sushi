@@ -17,18 +17,32 @@ Detailed explanation of Sushi workflow and description of command-line arguments
 ### Usage
 The minimal command line looks like this:
 ```
-python sushi.py --src hdtv.wav --dst bluray.wav --script subs.ass
+python3 sushi.py --src hdtv.wav --dst bluray.wav --script subs.ass
 ```
 Output file name is optional - `"{destination_path}.sushi.{subtitles_format}"` is used by default. See the [usage][3] page of the wiki for further examples.
 
 Do note that WAV is not the only format Sushi can work with. It can process audio/video files directly and decode various audio formats, provided that ffmpeg is available. For additional info refer to the [Demuxing][4] part of the wiki.
 
+#### Delay Output
+You can export the calculated delays/shifts to a separate file using the `--output-delays` option:
+```
+python3 sushi.py --src hdtv.wav --dst bluray.wav --script subs.ass --output-delays delays.json
+```
+The output format is automatically determined by the file extension:
+- `.json` extension: JSON format with detailed shift information
+- Any other extension: Tab-separated text format
+
+This feature is useful for:
+- Analyzing subtitle synchronization
+- Debugging timing issues
+- Integration with other subtitle processing tools
+
 ### Requirements
 Sushi should work on Windows, Linux and OS X. Please open an issue if it doesn't. To run it, you have to have the following installed:
 
-1. [Python 2.7.x][5]
+1. [Python 3.x][5] (3.6 or newer recommended)
 2. [NumPy][6] (1.8 or newer)
-3. [OpenCV 2.4.x or newer][7] (on Windows putting [this file][8] in the same folder as Sushi should be enough, assuming you use x86 Python)
+3. [OpenCV 2.4.x or newer][7]
 
 Optionally, you might want:
 
@@ -41,7 +55,7 @@ The provided Windows binaries include all required components and Colorama so yo
 
 #### Installation on Mac OS X
 
-No binary packages are provided for OS X right now so you'll have to use the script form. Assuming you have python 2, pip and [homebrew](http://brew.sh/) installed, run the following:
+No binary packages are provided for OS X right now so you'll have to use the script form. Assuming you have python 3, pip and [homebrew](http://brew.sh/) installed, run the following:
 ```bash
 brew tap homebrew/science
 brew install git opencv
@@ -62,7 +76,7 @@ brew install numpy
 If you have apt-get available, the installation process is trivial.
 ```bash
 sudo apt-get update
-sudo apt-get install git python python-numpy python-opencv
+sudo apt-get install git python3 python3-numpy python3-opencv
 git clone https://github.com/tp7/sushi
 ln -s `pwd`/sushi/sushi.py /usr/local/bin/sushi
 ```

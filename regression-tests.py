@@ -124,7 +124,7 @@ def run_test(base_path, plots_path, test_name, params):
         try:
             subprocess.call(cmd, stderr=log_file, stdout=log_file)
         except Exception as e:
-            logging.critical('Sushi failed on test "{0}": {1}'.format(test_name, e.message))
+            logging.critical('Sushi failed on test "{0}": {1}'.format(test_name, str(e)))
             return False
 
     with set_file_logger(log_path):
@@ -189,7 +189,7 @@ def run():
         return not args.run_only or name in args.run_only
 
     failed = ran = 0
-    for test_name, params in config.get('tests', {}).iteritems():
+    for test_name, params in config.get('tests', {}).items():
         if not should_run(test_name):
             continue
         if not params.get('disabled', False):
@@ -201,7 +201,7 @@ def run():
             logging.warn('Test "{0}" disabled'.format(test_name))
 
     if should_run("wavs"):
-        for test_name, params in config.get('wavs', {}).iteritems():
+        for test_name, params in config.get('wavs', {}).items():
             ran += 1
             if not run_wav_test(test_name, os.path.join(config['basepath'], params['file']), params):
                 failed += 1
